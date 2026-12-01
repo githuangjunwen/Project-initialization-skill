@@ -300,7 +300,9 @@ chmod +x "$cli_prefix/bin/project-map"
   ], { cwd: process.cwd(), env, encoding: 'utf8' });
   assert.equal(initResult.status, 0, `${initResult.stdout}\n${initResult.stderr}`);
   await readFile(join(newProject, '.planning/project-map/index.json'), 'utf8');
-  assert.match(await readFile(join(home, 'cli-invocations.txt'), 'utf8'), /add project --title 新项目 --source SRC-001/);
+  const invocations = await readFile(join(home, 'cli-invocations.txt'), 'utf8');
+  assert.match(invocations, /init --new-project --project-title 新项目/);
+  assert.match(invocations, /add project --title 新项目 --source SRC-001/);
 
   const fullSurfaceResult = spawnSync('bash', [
     'install.sh', '--runtime', 'codex', '--project', project, '--allow-dirty', '--gsd-surface', 'full'
@@ -492,9 +494,8 @@ test('skill routes Chinese resume intent through focus before GSD handoff', asyn
   assert.match(skill, /references\/gsd-handoff\.md/);
   assert.match(skill, /初始化新项目/);
   assert.match(skill, /\$HOME\/\.local\/bin\/project-map/);
-  assert.match(skill, /\$gsd-new-project/);
-  assert.match(skill, /add project.*SRC-001/);
-  assert.match(skill, /不得改走 `gsd-new-milestone`/);
+  assert.match(skill, /project-map bundled-entry/);
+  assert.match(skill, /project-map-bundled/);
   assert.equal(skill.trim().split(/\s+/).length < 500, true);
 });
 

@@ -41,7 +41,7 @@ P-001     E-001   F-001    S-001   T-001
 
 要求：已安装 Git，以及 Codex 或 Claude Code。完整安装 GSD 1.12.0 需要 Node.js 22+；仅使用 Project Map 时需要 Node.js 18+。
 
-安装后只有两个层次：设备共享 GSD、`project-map` Skill 与 CLI；各项目保存自己的 `.planning/` 数据。完整的多设备、更新与回滚说明见[《安装、部署与更新》](docs/%E5%AE%89%E8%A3%85%E9%83%A8%E7%BD%B2%E4%B8%8E%E6%9B%B4%E6%96%B0.md)。
+安装后只有两个层次：设备共享 GSD、`project-map` Skill 与 CLI；各项目维护自己的根文档，并将过程资料保存到本地 `.planning/` 和 `output/`。完整的多设备、更新与回滚说明见[《安装、部署与更新》](docs/%E5%AE%89%E8%A3%85%E9%83%A8%E7%BD%B2%E4%B8%8E%E6%9B%B4%E6%96%B0.md)。
 
 从 GitHub 克隆后，推荐直接运行一键安装脚本：
 
@@ -57,7 +57,7 @@ cd Project-initialization-skill
 $project-map 初始化新项目
 ```
 
-Skill 会保存未经改写的原始想法，并在项目尚未建立 GSD 文件时继续执行 `$gsd-new-project`。无需为每个项目安装 npm 依赖。
+新项目进入随包 GSD 工作流。Project Map 先建根 README.md、AGENTS.md、docs/ 和 Git 忽略规则，再保存原始想法。计划、设计草稿和单次验收记录留在本地 .planning/，截图与日志放 output/。正式文档及可重复执行的测试随代码交付。也可单独复制仓库根目录的 `project-map/` 作为 Skill 安装，使用同一初始化入口。
 
 安装命令必须明确指定目标运行时：
 
@@ -76,7 +76,7 @@ Claude Code 中使用 `/project-map 初始化新项目`；Codex 中继续使用 
 
 `--project` 只用于验证或通过下面的参数初始化数据，不是安装 CLI 的必需参数。如果本仓库正好克隆在目标项目里面，可以使用 `./install.sh --runtime codex --project ..`。
 
-如果目标项目还没有 `.planning/project-map`，并且你已经准备好真实的项目名称与原始需求，可以在同一次安装中初始化：
+初始化新项目时，可以在同一次安装中传入项目名称与原始想法，先建立根文档和地图。随后在目标目录通过 Skill 完成需求与路线图：
 
 ```bash
 ./install.sh --runtime codex \
@@ -108,7 +108,7 @@ Codex 安装会在保留 `~/.gsd/defaults.json` 其他字段的前提下写入�
 安装完成后，推荐在 Codex 中使用 `$project-map 初始化新项目`。直接使用 CLI 时，用未修改的初始想法初始化：
 
 ```bash
-project-map init \
+project-map init --new-project --summary "供团队发起和处理审批。" \
   --project-title "团队审批" \
   --text "做一个团队审批工具"
 

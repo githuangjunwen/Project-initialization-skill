@@ -1,6 +1,6 @@
 {
   "name": "project-map-capability",
-  "version": "0.2.1",
+  "version": "0.3.0",
   "private": true,
   "type": "module",
   "engines": {
@@ -15,10 +15,12 @@
     "bin",
     "src",
     "capability",
+    "project-map",
     "docs/安装部署与更新.md"
   ],
   "scripts": {
     "test": "node --test test/*.test.mjs",
+    "test:isolation": "node test/isolation/run.mjs",
     "check": "node --check bin/project-map.mjs && node --test test/*.test.mjs"
   }
 }

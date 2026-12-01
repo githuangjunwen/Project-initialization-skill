@@ -1,2 +1,10 @@
 .DS_Store
 .worktrees/
+
+# Local refactor notes and the retired comparison prototype
+/AGENTS.md
+/docs/design/2026-11-26-skill-refactor.md
+/development/
+/test/standalone-*.test.mjs
+/test/support/
+/test/isolation/roundtrip.mjs

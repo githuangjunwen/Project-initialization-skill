@@ -40,7 +40,7 @@ usage() {
 
 选项：
   --project PATH          安装后验证或初始化此项目（可选）
-  --init-title TITLE      用此项目名称初始化新的 project-map 数据
+  --init-title TITLE      以新项目规则建立根文档和 project-map 数据
   --init-text TEXT        与 --init-title 一起使用的原始需求
   --gsd-version VERSION   GSD 版本（默认：1.12.0）
   --gsd-profile PROFILE   GSD 安装完整度；本安装器要求 full（默认：full）
@@ -389,7 +389,7 @@ if [ -n "$PROJECT_DIR" ]; then
     (cd "$PROJECT_DIR" && "$CLI_BIN" check --json)
   elif [ -n "$INIT_TITLE" ]; then
     log "正在初始化 project-map 数据"
-    (cd "$PROJECT_DIR" && "$CLI_BIN" init \
+    (cd "$PROJECT_DIR" && GSD_RUNTIME="$RUNTIME" "$CLI_BIN" init --new-project \
       --project-title "$INIT_TITLE" \
       --text "$INIT_TEXT")
     (cd "$PROJECT_DIR" && "$CLI_BIN" add project \
