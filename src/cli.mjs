@@ -3,7 +3,8 @@ import { resolve } from 'node:path';
 import { ProjectMapError, toErrorPayload } from './errors.mjs';
 import { findProjectRoot } from './paths.mjs';
 import { captureSource } from './sources.mjs';
-import { initializeStore, loadIndex } from './store.mjs';
+import { initializeStore, loadIndex, storeExists } from './store.mjs';
+import { prepareLocalPlanning } from './local-planning.mjs';
 import { addAcceptanceCriterion, addNode, updateNode } from './nodes.mjs';
 import {
   confirmDecision, createDecision, supersedeDecision
@@ -74,6 +75,7 @@ async function initCommand(args, io) {
     );
   }
   const rawSource = await sourceInput(options, io.cwd);
+  if (!await storeExists(io.cwd)) await prepareLocalPlanning(io.cwd);
   const result = await initializeStore(io.cwd, {
     title: options['--project-title'],
     rawSource,
@@ -88,11 +90,19 @@ async function captureCommand(args, io) {
   );
   const text = await sourceInput(options, io.cwd);
   const root = await findProjectRoot(io.cwd);
+  await prepareLocalPlanning(root);
   const source = await captureSource(root, {
     text,
     origin: options['--origin'] ?? 'user'
   });
   return { source };
+}
+
+async function preparePlanningCommand(args, io) {
+  if (args.length !== 0) {
+    throw new ProjectMapError('INVALID_ARGUMENTS', 'Usage: prepare-planning', 2);
+  }
+  return prepareLocalPlanning(io.cwd);
 }
 
 async function addCommand(args, io) {
@@ -385,6 +395,7 @@ async function rebuildCommand(args, io) {
 
 const commands = {
   init: initCommand,
+  'prepare-planning': preparePlanningCommand,
   capture: captureCommand,
   add: addCommand,
   node: nodeCommand,
