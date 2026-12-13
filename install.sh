@@ -2,7 +2,7 @@
 
 set -euo pipefail
 
-GSD_VERSION="1.12.0"
+GSD_VERSION="1.25.0"
 GSD_PROFILE="full"
 GSD_SURFACE="core"
 RUNTIME=""
@@ -42,7 +42,7 @@ usage() {
   --project PATH          安装后验证或初始化此项目（可选）
   --init-title TITLE      以新项目规则建立根文档和 project-map 数据
   --init-text TEXT        与 --init-title 一起使用的原始需求
-  --gsd-version VERSION   GSD 版本（默认：1.12.0）
+  --gsd-version VERSION   GSD 版本（默认：1.25.0）
   --gsd-profile PROFILE   GSD 安装完整度；本安装器要求 full（默认：full）
   --gsd-surface PROFILE   Desktop Skill 展示：core 或 full（默认：core）
   --runtime RUNTIME       必填：claude 或 codex
@@ -190,8 +190,14 @@ case "$NODE_MAJOR" in
 esac
 [ "$NODE_MAJOR" -ge 18 ] || die "需要 Node.js 18 或更高版本"
 
-if [ "$SKIP_GSD" -eq 0 ] && [ "$GSD_VERSION" = "1.12.0" ] && [ "$NODE_MAJOR" -lt 22 ]; then
-  die "GSD 1.12.0 要求 Node.js 22 或更高版本；当前为 $(node --version)。升级 Node.js，或仅安装 Project Map 时使用 --skip-gsd"
+if [ "$SKIP_GSD" -eq 0 ] && [ "$GSD_VERSION" = "1.25.0" ]; then
+  [ "$NODE_MAJOR" -ge 24 ] || die "GSD 1.25.0 要求 Node.js 24 或更高版本，当前为 $(node --version)"
+  NPM_VERSION="$(npm --version)"
+  NPM_MAJOR="${NPM_VERSION%%.*}"
+  case "$NPM_MAJOR" in
+    ''|*[!0-9]*) die "无法确定 npm 版本" ;;
+  esac
+  [ "$NPM_MAJOR" -ge 10 ] || die "GSD 1.25.0 要求 npm 10 或更高版本，当前为 $NPM_VERSION"
 fi
 
 case "$(uname -s)" in
@@ -223,7 +229,18 @@ if [ "$SKIP_GSD" -eq 0 ]; then
     node "$SCRIPT_DIR/src/configure-gsd-defaults.mjs" "$GSD_DEFAULTS_FILE" "$GSD_MODEL_ROUTING"
     log "已写入 Codex 分职责模型路由（保留 ~/.gsd/defaults.json 中的其他配置）"
     log "正在为 Codex 完整安装 GSD ${GSD_VERSION}（profile：${GSD_PROFILE}，Skill 展示：${GSD_SURFACE}）"
-    npx -y "@opengsd/gsd-core@$GSD_VERSION" --codex --global "--profile=$GSD_PROFILE"
+    GSD_HOME="${CODEX_HOME:-$HOME/.codex}"
+    (
+      # GSD 1.25 applies a saved surface before staging skills and agent TOMLs,
+      # even with --profile=full. Restore it on exit, including failed upgrades.
+      surface_file="$GSD_HOME/.gsd-surface.json"
+      if [ -f "$surface_file" ]; then
+        saved_surface="$(mktemp -d "$GSD_HOME/.project-map-profile.XXXXXX")"
+        mv "$surface_file" "$saved_surface/original"
+        trap 'mv "$saved_surface/original" "$surface_file" && rmdir "$saved_surface"' EXIT
+      fi
+      npx -y "@opengsd/gsd-core@$GSD_VERSION" --codex --global "--profile=$GSD_PROFILE"
+    )
   else
     log "正在为 Claude Code 安装 GSD ${GSD_VERSION}（profile：${GSD_PROFILE}）"
     npx -y "@opengsd/gsd-core@$GSD_VERSION" --claude --global "--profile=$GSD_PROFILE"
@@ -285,7 +302,6 @@ if [ "$SKIP_CLI" -eq 0 ]; then
 fi
 
 if [ "$SKIP_GSD" -eq 0 ] && [ "$RUNTIME" = "codex" ]; then
-  GSD_HOME="${CODEX_HOME:-$HOME/.codex}"
   GSD_VERSION_FILE="$GSD_HOME/gsd-core/VERSION"
   [ -f "$GSD_VERSION_FILE" ] || die "GSD runtime 验证失败，缺少：$GSD_VERSION_FILE"
   [ "$(tr -d '[:space:]' < "$GSD_VERSION_FILE")" = "$GSD_VERSION" ] ||

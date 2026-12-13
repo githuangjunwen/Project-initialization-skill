@@ -24,7 +24,7 @@ test('发布包包含中文安装、多端更新与回滚说明', async () => {
   assert.match(guide, /多设备日常操作协议/);
   assert.match(guide, /回滚流程/);
   assert.match(guide, /\.agents\/skills\/project-map/);
-  assert.match(guide, /GSD 1\.12\.0 需要 Node\.js 22/);
+  assert.match(guide, /GSD 1\.25\.0 需要 Node\.js 24/);
   assert.match(guide, /默认.*full/);
   assert.match(guide, /分职责模型路由/);
   assert.match(guide, /--gaps-only --interactive/);
@@ -51,7 +51,7 @@ test('发布包包含中文安装、多端更新与回滚说明', async () => {
   // 历史设计与实施计划保留为证据，但必须明确阻止读者当作现行手册。
   assert.match(design, /历史设计文档/);
   assert.match(historicalPlan, /历史实施计划/);
-  assert.match(historicalPlan, /当前 GSD 1\.12\.0 不应照抄执行/);
+  assert.match(historicalPlan, /当前 GSD 1\.25\.0 不应照抄执行/);
 });
 
 test('一键卸载脚本移除运行组件并为数据与 surface 创建可恢复备份', async () => {
@@ -74,7 +74,7 @@ test('一键卸载脚本移除运行组件并为数据与 surface 创建可恢�
   await writeFile(join(project, 'package.json'), '{"name":"target","private":true}\n');
   await writeFile(join(skill, 'SKILL.md'), 'project-map\n');
   await writeFile(join(gsdSkill, 'SKILL.md'), 'gsd\n');
-  await writeFile(join(gsdCore, 'VERSION'), '1.12.0\n');
+  await writeFile(join(gsdCore, 'VERSION'), '1.25.0\n');
   await writeFile(join(home, '.codex/project-map-hidden-gsd-skills/gsd-debug/SKILL.md'), 'debug\n');
   await writeFile(join(home, '.codex/project-map-hidden-gsd-skills/.project-map-managed'), 'managed\n');
   await writeFile(join(home, '.codex/.gsd-surface.json'), '{"baseProfile":"full"}\n');
@@ -185,11 +185,16 @@ exec "${process.execPath}" "$@"
   await writeFile(fakeNpx, `#!/bin/sh
 set -eu
 mkdir -p "$HOME/.codex/gsd-core"
+if [ -f "$HOME/.codex/.gsd-surface.json" ]; then
+  echo 'saved surface overrides the requested profile' >&2
+  exit 1
+fi
+if [ "\${SIMULATE_GSD_FAILURE:-0}" = 1 ]; then exit 42; fi
 for skill_name in new-project discuss-phase plan-phase execute-phase phase help update surface debug audit-fix ui-phase; do
   mkdir -p "$HOME/.agents/skills/gsd-$skill_name"
   : > "$HOME/.agents/skills/gsd-$skill_name/SKILL.md"
 done
-printf '1.12.0\\n' > "$HOME/.codex/gsd-core/VERSION"
+printf '1.25.0\\n' > "$HOME/.codex/gsd-core/VERSION"
 printf 'full\\n' > "$HOME/.codex/.gsd-profile"
 case "$*" in
   *--profile=full*)
@@ -211,6 +216,10 @@ printf '%s\\n' "$*" > "$HOME/gsd-install-args.txt"
   const fakeNpm = join(fakeBin, 'npm');
   await writeFile(fakeNpm, `#!/bin/sh
 set -eu
+if [ "$1" = "--version" ]; then
+  echo 11.19.0
+  exit 0
+fi
 if [ "$1" = "pack" ] && [ "$3" = "--pack-destination" ]; then
   mkdir -p "$4"
   : > "$4/project-map-capability-test.tgz"
@@ -253,10 +262,10 @@ chmod +x "$cli_prefix/bin/project-map"
   await readFile(join(home, '.agents/skills/project-map/SKILL.md'), 'utf8');
   assert.equal(
     (await readFile(join(home, '.codex/gsd-core/VERSION'), 'utf8')).trim(),
-    '1.12.0'
+    '1.25.0'
   );
   await readFile(join(home, '.agents/skills/gsd-surface/SKILL.md'), 'utf8');
-  assert.match(await readFile(join(home, 'gsd-install-args.txt'), 'utf8'), /--profile=full/);
+  assert.match(await readFile(join(home, 'gsd-install-args.txt'), 'utf8'), /@opengsd\/gsd-core@1\.25\.0 --codex --global --profile=full/);
   const gsdDefaults = JSON.parse(await readFile(join(home, '.gsd/defaults.json'), 'utf8'));
   assert.equal(gsdDefaults.runtime, 'codex');
   assert.equal(gsdDefaults.resolve_model_ids, 'omit');
@@ -304,12 +313,20 @@ chmod +x "$cli_prefix/bin/project-map"
   assert.match(invocations, /init --new-project --project-title 新项目/);
   assert.match(invocations, /add project --title 新项目 --source SRC-001/);
 
+  const surfaceFile = join(home, '.codex/.gsd-surface.json');
+  const savedSurface = await readFile(surfaceFile, 'utf8');
+  const interrupted = spawnSync('bash', [
+    'install.sh', '--runtime', 'codex', '--allow-dirty'
+  ], { env: { ...env, SIMULATE_GSD_FAILURE: '1' }, encoding: 'utf8' });
+  assert.equal(interrupted.status, 42, interrupted.stderr);
+  assert.equal(await readFile(surfaceFile, 'utf8'), savedSurface);
+
   const fullSurfaceResult = spawnSync('bash', [
     'install.sh', '--runtime', 'codex', '--project', project, '--allow-dirty', '--gsd-surface', 'full'
   ], { cwd: process.cwd(), env, encoding: 'utf8' });
   assert.equal(fullSurfaceResult.status, 0, `${fullSurfaceResult.stdout}\n${fullSurfaceResult.stderr}`);
   await readFile(join(home, '.agents/skills/gsd-debug/SKILL.md'), 'utf8');
-  assert.match(await readFile(join(home, 'gsd-install-args.txt'), 'utf8'), /--profile=full/);
+  assert.match(await readFile(join(home, 'gsd-install-args.txt'), 'utf8'), /@opengsd\/gsd-core@1\.25\.0 --codex --global --profile=full/);
 });
 
 test('一键安装脚本在占位目标路径上先失败且不产生半安装状态', async () => {
@@ -359,9 +376,9 @@ test('完整安装在 Node.js 版本不满足 GSD 要求时先失败', async () 
   await writeFile(fakeNode, `#!/bin/sh
 set -eu
 if [ "\${1:-}" = "-p" ]; then
-  printf '21\n'
+  printf '22\n'
 else
-  printf 'v21.23.2\n'
+  printf 'v22.22.3\n'
 fi
 `);
   await chmod(fakeNode, 0o755);
@@ -377,7 +394,7 @@ fi
   ], { cwd: process.cwd(), env, encoding: 'utf8' });
 
   assert.equal(result.status, 1);
-  assert.match(result.stderr, /GSD 1\.12\.0 要求 Node\.js 22/);
+  assert.match(result.stderr, /GSD 1\.25\.0 要求 Node\.js 24/);
   assert.equal(spawnSync('test', ['-e', join(home, '.agents')]).status, 1);
 });
 
@@ -426,7 +443,7 @@ if [ "\${1:-}" = "-p" ]; then printf '24\n'; else exec "${process.execPath}" "$@
 set -eu
 printf '%s\n' "$*" > "$HOME/claude-gsd-install-args.txt"
 mkdir -p "$HOME/.claude/gsd-core" "$HOME/.claude/skills/gsd-new-project" "$HOME/.claude/agents"
-printf '1.12.0\n' > "$HOME/.claude/gsd-core/VERSION"
+printf '1.25.0\n' > "$HOME/.claude/gsd-core/VERSION"
 : > "$HOME/.claude/skills/gsd-new-project/SKILL.md"
 for name in gsd-phase-researcher gsd-planner gsd-plan-checker gsd-executor; do
   : > "$HOME/.claude/agents/$name.md"
@@ -443,7 +460,7 @@ done
   await readFile(join(home, '.claude/skills/project-map/SKILL.md'), 'utf8');
   await readFile(join(home, '.claude/agents/gsd-planner.md'), 'utf8');
   assert.equal(spawnSync('test', ['-e', join(home, '.agents/skills/project-map')]).status, 1);
-  assert.match(await readFile(join(home, 'claude-gsd-install-args.txt'), 'utf8'), /--claude --global --profile=full/);
+  assert.match(await readFile(join(home, 'claude-gsd-install-args.txt'), 'utf8'), /@opengsd\/gsd-core@1\.25\.0 --claude --global --profile=full/);
 });
 
 test('只卸载 Claude Code 时保留已安装的 Codex Skill 与共享 CLI', async () => {
@@ -459,7 +476,7 @@ test('只卸载 Claude Code 时保留已安装的 Codex Skill 与共享 CLI', as
   await mkdir(join(home, '.local/bin'), { recursive: true });
   await writeFile(join(claudeSkill, 'SKILL.md'), 'claude\n');
   await writeFile(join(codexSkill, 'SKILL.md'), 'codex\n');
-  await writeFile(join(home, '.claude/gsd-core/VERSION'), '1.12.0\n');
+  await writeFile(join(home, '.claude/gsd-core/VERSION'), '1.25.0\n');
   await writeFile(join(home, '.local/bin/project-map'), '#!/bin/sh\n');
   const fakeNpx = join(fakeBin, 'npx');
   await writeFile(fakeNpx, `#!/bin/sh
